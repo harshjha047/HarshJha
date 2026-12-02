@@ -3,8 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Harsh Jha | Full-stack Developer</title>
-    <meta name="description" content="Harsh Jha — full-stack developer building B2B platforms, payment flows, real-time apps and the sites that sell them." />
+    <!-- Lets CSS hide scroll-reveal blocks only when JavaScript will reveal them again -->
+    <script>document.documentElement.classList.add("js")</script>
+    <!--seo:start-->
+    <title>Harsh Jha — Software Engineer</title>
+    <meta name="description" content="Harsh Jha is a software engineer in Noida, India, building business software end to end." />
+    <!--seo:end-->
+    <meta name="author" content="Harsh Jha" />
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/webp" href="/assets/harsh.webp" />
@@ -13,28 +18,10 @@
     <link rel="preload" href="/assets/ClashDisplay-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/Switzer-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/harsh.webp" as="image" fetchpriority="high" />
-
-    <!-- Link previews (LinkedIn, Slack, WhatsApp, X). Set VITE_SITE_URL in .env so the image URL is absolute. -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Harsh Jha" />
-    <meta property="og:title" content="Harsh Jha | Full-stack Developer" />
-    <meta property="og:description" content="B2B platforms, payment flows, real-time apps and the sites that sell them. Open to roles & freelance." />
-    <meta property="og:url" content="%VITE_SITE_URL%/" />
-    <meta property="og:image" content="%VITE_SITE_URL%/og.jpg" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Harsh Jha | Full-stack Developer" />
-    <meta name="twitter:description" content="B2B platforms, payment flows, real-time apps and the sites that sell them." />
-    <meta name="twitter:image" content="%VITE_SITE_URL%/og.jpg" />
-
-    <script type="application/ld+json">
-      {"@context":"https://schema.org","@type":"Person","name":"Harsh Jha","jobTitle":"Full-stack Developer","address":{"@type":"PostalAddress","addressLocality":"Noida","addressCountry":"IN"},"sameAs":["https://www.linkedin.com/in/harsh-jha0047/","https://github.com/harshjha047"]}
-    </script>
   </head>
   <body>
-    <div id="root"></div>
-    <noscript>Harsh Jha — Full-stack Developer. Résumé: /Harsh-Jha-Resume.pdf · Email: harshjha.00004@gmail.com</noscript>
+    <!-- scripts/prerender.mjs fills #root with static HTML at build time; the app then takes over -->
+    <div id="root"><!--app--></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
