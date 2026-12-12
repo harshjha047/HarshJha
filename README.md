@@ -2,7 +2,7 @@
 
 Harsh Jha is a software engineer in Noida, India, building business software end to end: B2B commerce and payments, CRM and billing systems, real-time support tools, private AI assistants and the infrastructure behind them.
 
-**Live:** [harsh-jha.vercel.app](https://harsh-jha.vercel.app/) · **Résumé:** [`/Harsh-Jha-Resume.pdf`](public/Harsh-Jha-Resume.pdf) · **LinkedIn:** [harsh-jha0047](https://www.linkedin.com/in/harsh-jha0047/) · **GitHub:** [harshjha047](https://github.com/harshjha047) · **Email:** harshjha.00004@gmail.com
+**Live:** [harshjha.dev](https://harshjha.dev/) · **Résumé:** [`/Harsh-Jha-Resume.pdf`](public/Harsh-Jha-Resume.pdf) · **LinkedIn:** [harsh-jha0047](https://www.linkedin.com/in/harsh-jha0047/) · **GitHub:** [harshjha047](https://github.com/harshjha047) · **Email:** hi@harshjha.dev · **Phone:** +91 87004 06878
 
 ![Preview](public/og.jpg)
 
@@ -15,15 +15,21 @@ Harsh Jha is a software engineer in Noida, India, building business software end
 
 ## How it's built
 
-React 19 · Vite 7 · Lenis (smooth scroll, off for reduced-motion users) · plain CSS + inline styles · no UI framework.
+Next.js 16 (App Router) · React 19 · Lenis (smooth scroll, off for reduced-motion users) · plain CSS + inline styles · no UI framework.
 
-`npm run build` does three things:
+Every page is prerendered at build time (static, no server work per request):
 
-1. `vite build` — the browser app.
-2. `vite build --ssr src/entry-server.jsx` — a build-time copy of the same components.
-3. `scripts/prerender.mjs` — renders the home page and every project page to static HTML in `dist/`, with page titles, descriptions, canonical URLs, Open Graph tags and JSON-LD, plus `sitemap.xml`, `robots.txt`, `llms.txt` and `404.html`.
+| Path | Source | What it gives crawlers and answer engines |
+| --- | --- | --- |
+| `/` | `app/page.jsx` | Full portfolio HTML, metadata, `Person` / `WebSite` / `ProfilePage` JSON-LD |
+| `/work/<slug>` | `app/work/[slug]/page.jsx` | One page per project, `CreativeWork` + `BreadcrumbList` JSON-LD; tier C pages are `noindex` |
+| `/sitemap.xml`, `/robots.txt` | `app/sitemap.js`, `app/robots.js` | Indexable URLs only |
+| `/llms.txt` | `app/llms.txt/route.js` | Plain-text site map for LLMs |
 
-So search engines, link previews and visitors without JavaScript get the real content, while the app still runs client-side as before. No server is needed; `vercel.json` serves `/work/<slug>` from `work/<slug>.html` (`cleanUrls`) and adds a few security headers.
+- `src/data/site.js` — identity, contact details and page metadata: the one place to change them.
+- `src/seo/` — JSON-LD builders and the `<JsonLd>` tag.
+- `src/Portfolio.jsx` — the interactive page (client component). Clicking a project opens it in place and updates the URL; loading `/work/<slug>` directly serves the standalone project page.
+- `next.config.mjs` — security headers (CSP, HSTS, frame denial, and more).
 
 ## Editing content
 
@@ -35,14 +41,16 @@ Project thumbnails: add a local `img: 'assets/<name>.webp'` (~960×600). Project
 
 ```bash
 npm install
-npm run dev       # http://localhost:5173
-npm run build     # static site in dist/
-npm run preview   # serve dist/
+npm run dev       # http://localhost:3000
+npm run build     # production build in .next/
+npm run start     # serve the production build
 ```
+
+Deploy on Vercel (framework preset: Next.js) and add `harshjha.dev` under Project → Domains.
 
 ## Configuration (`.env`, optional)
 
 | Variable | Purpose |
 | --- | --- |
-| `VITE_SITE_URL` | Public URL with no trailing slash. Defaults to `https://harsh-jha.vercel.app`; set it if the site moves to its own domain. Used for canonical URLs, the sitemap and link-preview images. |
-| `VITE_CONTACT_ENDPOINT` | Optional form endpoint (e.g. Formspree). Without it, the contact form opens the visitor's mail app. |
+| `NEXT_PUBLIC_SITE_URL` | Public URL. Defaults to `https://harshjha.dev`. Used for canonical URLs, the sitemap, JSON-LD and link-preview images. |
+| `NEXT_PUBLIC_CONTACT_ENDPOINT` | Optional form endpoint (e.g. Formspree). Without it, the contact form opens the visitor's mail app. Its origin is added to the CSP `connect-src` automatically. |

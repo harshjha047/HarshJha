@@ -1,20 +1,18 @@
+"use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WORK, WORK_CATS, JOBS, STACK, CLONES, findProject } from "./data/portfolio.js";
-import { SITE_URL, HOME_META, projectMeta, projectPath } from "./data/site.js";
-import { scrollToId, stopScroll, startScroll } from "./smooth.js";
+import { SITE_URL, HOME_META, PERSON, RESUME_PATH, projectMeta, projectPath } from "./data/site.js";
+import { initSmoothScroll, scrollToId, stopScroll, startScroll } from "./smooth.js";
 import { initCrew } from "./crew.js";
-import "./portfolio.css";
 
 /* ---------- static content ---------- */
 
 const B = "/assets/brands/";
 /* Stable, shareable résumé URL (lives in /public, so the filename never gets a hash) */
-const RESUME = "/Harsh-Jha-Resume.pdf";
-const LINKEDIN = "https://www.linkedin.com/in/harsh-jha0047/";
-const INSTAGRAM = "https://www.instagram.com/harsh_jha0";
-const GITHUB = "https://github.com/harshjha047";
-/* Optional: set VITE_CONTACT_ENDPOINT (e.g. a Formspree form URL) to send the brief without a mail app */
-const CONTACT_ENDPOINT = import.meta.env.VITE_CONTACT_ENDPOINT || "";
+const RESUME = RESUME_PATH;
+const { linkedin: LINKEDIN, instagram: INSTAGRAM, github: GITHUB, email: EMAIL, phone: PHONE, phoneHref: PHONE_HREF } = PERSON;
+/* Optional: set NEXT_PUBLIC_CONTACT_ENDPOINT (e.g. a Formspree form URL) to send the brief without a mail app */
+const CONTACT_ENDPOINT = process.env.NEXT_PUBLIC_CONTACT_ENDPOINT || "";
 
 const LOGOS = {
   gorevive: B + "gorevive.avif",
@@ -48,7 +46,6 @@ const BRANDS = [
 
 const WORDS = ["Software", "Backend", "Full-stack", "Product"];
 const NEEDS = ["Web platform", "Mobile app", "Brand site", "Real-time / WebRTC", "Full-time role"];
-const EMAIL = "harshjha.00004@gmail.com";
 const AVAILABILITY = "Open to roles & freelance";
 const THEMES = {
   light: { "--bg": "#ffffff", "--fg": "#000000", "--muted": "#6b6b6b", "--line": "rgba(0,0,0,.12)", "--soft": "#f4f4f4" },
@@ -180,8 +177,9 @@ function CaseImage({ cs }) {
 /* Ticking pieces live in their own components so only they re-render, not the whole page */
 function Clock() {
   const fmt = () => new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit" });
-  const [time, setTime] = useState(() => (typeof window === "undefined" ? "" : fmt())); // no stale time baked into static HTML
+  const [time, setTime] = useState(""); // empty in static HTML so hydration matches; filled on mount
   useEffect(() => {
+    setTime(fmt());
     const id = setInterval(() => setTime(fmt()), 15000);
     return () => clearInterval(id);
   }, []);
@@ -314,7 +312,7 @@ export function StaticProjectPage({ project }) {
       </main>
       <footer style={{ maxWidth: 1400, margin: "0 auto", padding: `24px ${PAD} 40px`, fontSize: 13, display: "flex", flexWrap: "wrap", gap: 20, ...MUTED }}>
         <span>© Harsh Jha — Software Engineer, Noida, India</span>
-        <a href={LINKEDIN} rel="noopener">LinkedIn</a><a href={GITHUB} rel="noopener">GitHub</a><a href={`mailto:${EMAIL}`}>{EMAIL}</a>
+        <a href={LINKEDIN} rel="noopener">LinkedIn</a><a href={GITHUB} rel="noopener">GitHub</a><a href={`mailto:${EMAIL}`}>{EMAIL}</a><a href={PHONE_HREF}>{PHONE}</a>
       </footer>
     </div>
   );
@@ -323,8 +321,9 @@ export function StaticProjectPage({ project }) {
 /* ---------- page ---------- */
 
 export default function Portfolio() {
-  const [dark, setDark] = useState(initialDark);
-  const [caseId, setCaseId] = useState(caseFromLocation);
+  // Server HTML is always light with no case open; the browser-only values are applied after hydration.
+  const [dark, setDark] = useState(false);
+  const [caseId, setCaseId] = useState(null);
   const [jobOpen, setJobOpen] = useState({ gr: true });
   const [form, setForm] = useState({ name: "", email: "", msg: "" });
   const [needs, setNeeds] = useState([]);
@@ -348,6 +347,8 @@ export default function Portfolio() {
 
   useEffect(() => () => clearTimeout(copyT.current), []);
   useEffect(() => initCrew(root.current), []);
+  useEffect(() => initSmoothScroll(), []);
+  useEffect(() => setDark(initialDark()), []);
 
   /* theme: follow the OS by default, remember an explicit choice */
   const toggleDark = () => setDark((d) => {
@@ -725,6 +726,7 @@ export default function Portfolio() {
             <h2 id="contact-h" className="rv" style={{ ...H2, lineHeight: 1.05 }}>Let’s work together</h2>
             <p style={{ fontSize: 18, ...MUTED, margin: "20px 0 0", maxWidth: "40ch" }}>Have a product to build or a role to fill? Send a short brief — I reply within a day.</p>
             <button type="button" onClick={copyEmail} aria-label={copied ? "Email address copied" : `Copy email address ${EMAIL}`} style={{ fontFamily: "inherit", marginTop: 28, display: "inline-flex", alignItems: "center", gap: 12, fontWeight: 500, fontSize: 18, color: "var(--fg)", background: "transparent", border: 0, borderBottom: "1px solid var(--fg)", padding: "0 0 4px", cursor: "pointer" }}>{copied ? "Copied ✓" : EMAIL + " ⧉"}</button>
+            <p style={{ fontSize: 16, margin: "16px 0 0", ...MUTED }}>or call / WhatsApp <a href={PHONE_HREF} style={{ color: "var(--fg)", borderBottom: "1px solid currentColor" }}>{PHONE}</a></p>
           </div>
           {!sent ? (
             <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 22 }}>
