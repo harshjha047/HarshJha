@@ -59,3 +59,4 @@ Deploy on Vercel (framework preset: Next.js) and add `harshjha.dev` under Projec
 | --- | --- |
 | `NEXT_PUBLIC_SITE_URL` | Public URL. Defaults to `https://harshjha.dev`. Used for canonical URLs, the sitemap, JSON-LD and link-preview images. |
 | `NEXT_PUBLIC_CONTACT_ENDPOINT` | Optional form endpoint (e.g. Formspree). Without it, the contact form opens the visitor's mail app. Its origin is added to the CSP `connect-src` automatically. |
+| `NEXT_PUBLIC_GTM_ID` | Google Tag Manager container (`GTM-…`). Loaded only by production builds of the production deployment, with Consent Mode defaults (`src/analytics/gtm.js`); the GTM/GA4 CSP entries are added only then. Custom events: `src/analytics/events.js`, checked by `npm run test:analytics`. |

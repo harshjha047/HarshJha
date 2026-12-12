@@ -7,6 +7,7 @@ import { initCrew } from "./crew.js";
 import { THEMES, PAD, MUTED, tag, bigBtn, byOrder, withBase, shotSrc } from "./ui.js";
 import { Flow, LogoTile } from "./CaseMedia.jsx";
 import { CaseArticle } from "./CaseArticle.jsx";
+import { trackEvent } from "./analytics/events.js";
 
 /* ---------- static content ---------- */
 
@@ -164,7 +165,7 @@ function SelectedCase({ p, i, onOpen }) {
   const steps = p.flow || [];
   const dur = Math.max(3.2, steps.length * 0.9);
   return (
-    <a href={projectPath(p)} onClick={inPlace(() => onOpen(p.id))} className="case rv"
+    <a href={projectPath(p)} onClick={inPlace(() => onOpen(p.id, "selected_work"))} className="case rv"
       style={{ position: "sticky", top: 88 + i * 14, "--ac": ACCENTS[p.id] || "#3b6cff", "--dur": dur + "s", color: "inherit", textDecoration: "none", textAlign: "left", cursor: "pointer", width: "100%", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: "clamp(28px,4vw,56px)", alignItems: "stretch", padding: "clamp(22px,3.4vw,44px)", background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 28, boxShadow: "0 -24px 60px -30px rgba(0,0,0,.18)" }}>
       <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
         <span style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
@@ -227,6 +228,7 @@ export default function Portfolio() {
   const dialog = useRef(null);
   const copyT = useRef(null);
   const returnFocus = useRef(null);
+  const formStarted = useRef(false);
 
   useEffect(() => () => clearTimeout(copyT.current), []);
   useEffect(() => initCrew(root.current), []);
@@ -254,9 +256,10 @@ export default function Portfolio() {
     return () => { window.removeEventListener("popstate", sync); window.removeEventListener("hashchange", sync); };
   }, []);
   useEffect(() => { applyHead(caseId ? findProject(caseId) : null); }, [caseId]);
-  const openCase = (id) => {
+  const openCase = (id, from) => {
     const p = findProject(id);
     if (!p) return;
+    trackEvent("project_open", { project_name: p.title, project_id: p.id, link_location: from });
     if (caseFromLocation()) window.history.replaceState(window.history.state, "", projectPath(p));
     else window.history.pushState({ pfCase: true }, "", projectPath(p));
     setCaseId(p.id);
@@ -294,6 +297,7 @@ export default function Portfolio() {
 
   const copyEmail = () => {
     try { navigator.clipboard.writeText(EMAIL); } catch { /* clipboard unavailable */ }
+    trackEvent("email_click", { link_location: "contact", method: "copy" });
     setCopied(true);
     clearTimeout(copyT.current);
     copyT.current = setTimeout(() => setCopied(false), 1800);
@@ -336,7 +340,7 @@ export default function Portfolio() {
   const csIdx = seq.findIndex((p) => p.id === caseId);
   const cs = csIdx >= 0 ? seq[csIdx] : null;
   const next = cs && seq.length ? seq[(csIdx + 1) % seq.length] : null;
-  const nextCase = () => { if (next) { openCase(next.id); if (dialog.current) dialog.current.scrollTop = 0; } };
+  const nextCase = () => { if (next) { openCase(next.id, "next_project"); if (dialog.current) dialog.current.scrollTop = 0; } };
 
   /* ----- contact ----- */
   const setField = (k) => (e) => { const v = e.target.value; setForm((f) => ({ ...f, [k]: v })); };
@@ -348,10 +352,16 @@ export default function Portfolio() {
     clearTimeout(copyT.current);
     copyT.current = setTimeout(() => setBriefCopied(false), 1800);
   };
+  /* once per page view, on first focus; nothing about what is typed is sent */
+  const startForm = () => {
+    if (formStarted.current) return;
+    formStarted.current = true;
+    trackEvent("contact_form_start", { link_location: "contact" });
+  };
   const submit = async (e) => {
     e.preventDefault();
     setSendError(false);
-    if (!CONTACT_ENDPOINT) { window.location.href = mailtoHref(); setDrafted(true); return; }
+    if (!CONTACT_ENDPOINT) { trackEvent("contact_draft_open", { link_location: "contact", method: "form_submit" }); window.location.href = mailtoHref(); setDrafted(true); return; }
     setSending(true);
     try {
       const res = await fetch(CONTACT_ENDPOINT, {
@@ -368,8 +378,8 @@ export default function Portfolio() {
     }
   };
 
-  const card = (p) => (
-    <a key={p.id} href={projectPath(p)} className="card rv" onClick={inPlace(() => openCase(p.id))}
+  const card = (p, from) => (
+    <a key={p.id} href={projectPath(p)} className="card rv" onClick={inPlace(() => openCase(p.id, from))}
       style={{ color: "inherit", textDecoration: "none", textAlign: "left", display: "flex", flexDirection: "column", minWidth: 0 }}>
       <span style={{ display: "block", position: "relative", width: "100%", aspectRatio: "16/10", borderRadius: 16, overflow: "hidden", background: "var(--soft)" }}>
         <Thumb p={p} />
@@ -476,7 +486,7 @@ export default function Portfolio() {
             <span className="rv" style={{ fontSize: 14, ...MUTED, paddingBottom: 14 }}>{professional.length} professional builds · platforms, AI, real-time, infrastructure and client sites</span>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,320px),1fr))", gap: "48px 24px", marginTop: 28 }}>
-            {professional.map((p) => card(p))}
+            {professional.map((p) => card(p, "projects"))}
           </div>
         </section>
 
@@ -529,7 +539,7 @@ export default function Portfolio() {
           <ul className="rv" style={{ marginTop: 24, borderTop: "1px solid var(--line)" }}>
             {early.map((p) => (
               <li key={p.id} style={{ borderBottom: "1px solid var(--line)" }}>
-                <a href={projectPath(p)} onClick={inPlace(() => openCase(p.id))} className="row-link"
+                <a href={projectPath(p)} onClick={inPlace(() => openCase(p.id, "archive"))} className="row-link"
                   style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 24px", padding: "14px 8px", textDecoration: "none" }}>
                   <span style={{ fontWeight: 500, fontSize: 20, flex: "1 1 220px" }}>{p.title}</span>
                   <span style={{ fontSize: 14, ...MUTED, flex: "2 1 280px" }}>{p.summary}</span>
@@ -574,7 +584,7 @@ export default function Portfolio() {
             {filtered && <button type="button" onClick={clearFilters} style={{ fontFamily: "inherit", fontSize: 14, fontWeight: 500, color: "var(--fg)", background: "transparent", border: 0, borderBottom: "1px solid currentColor", padding: "0 0 2px", cursor: "pointer" }}>Clear filters</button>}
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(min(100%,320px),1fr))", gap: "48px 24px", marginTop: 24 }}>
-            {list.map((p) => card(p))}
+            {list.map((p) => card(p, "archive"))}
           </div>
           {list.length === 0 && (
             <div style={{ padding: "64px 0", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 16 }}>
@@ -613,7 +623,7 @@ export default function Portfolio() {
             <p style={{ fontSize: 16, margin: "16px 0 0", ...MUTED }}>or call / WhatsApp <a href={PHONE_HREF} style={{ color: "var(--fg)", borderBottom: "1px solid currentColor" }}>{PHONE}</a></p>
           </div>
           {!sent ? (
-            <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+            <form onSubmit={submit} onFocus={startForm} style={{ display: "flex", flexDirection: "column", gap: 22 }}>
               <input value={form.name} onChange={setField("name")} required placeholder="Your name" aria-label="Name" autoComplete="name" className="line-input" style={lineInput} />
               <input type="email" value={form.email} onChange={setField("email")} required placeholder="Email" aria-label="Email" autoComplete="email" className="line-input" style={lineInput} />
               <div role="group" aria-label="What are you looking for?" style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
@@ -625,7 +635,7 @@ export default function Portfolio() {
               <textarea value={form.msg} onChange={setField("msg")} rows={3} placeholder="Tell me about the project" aria-label="Message" className="line-input" style={{ ...lineInput, resize: "vertical" }} />
               {sendError && (
                 <p role="alert" style={{ fontSize: 15, margin: 0, ...MUTED }}>
-                  Couldn’t send that. <a href={mailtoHref()} style={{ textDecoration: "underline" }}>Open it in your mail app</a> or email {EMAIL}.
+                  Couldn’t send that. <a href={mailtoHref()} data-track="contact_draft_open" style={{ textDecoration: "underline" }}>Open it in your mail app</a> or email {EMAIL}.
                 </p>
               )}
               <button type="submit" disabled={sending} className="grow" style={{ opacity: sending ? 0.6 : 1, alignSelf: "flex-start", fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: 12, fontWeight: 500, fontSize: 16, color: "var(--bg)", background: "var(--fg)", border: 0, borderRadius: 999, padding: "16px 32px", cursor: "pointer", transition: "transform .3s ease" }}>{sending ? "Sending…" : CONTACT_ENDPOINT ? "Send brief" : "Open email draft"} <span aria-hidden="true">↗</span></button>

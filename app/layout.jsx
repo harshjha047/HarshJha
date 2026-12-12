@@ -1,4 +1,7 @@
+import { GoogleTagManager } from "@next/third-parties/google";
 import { PERSON, SITE_URL } from "../src/data/site.js";
+import { GTM_ID, ANALYTICS_ENABLED, CONSENT_DEFAULTS_SCRIPT } from "../src/analytics/gtm.js";
+import { TrackLinks } from "../src/analytics/TrackLinks.jsx";
 import "../src/index.css";
 import "../src/portfolio.css";
 
@@ -27,8 +30,12 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: 'document.documentElement.classList.add("js")' }} />
         <link rel="preload" href="/assets/ClashDisplay-Variable.woff2" as="font" type="font/woff2" crossOrigin="" />
         <link rel="preload" href="/assets/Switzer-Variable.woff2" as="font" type="font/woff2" crossOrigin="" />
+        {/* Consent Mode defaults must be in the dataLayer before GTM loads */}
+        {ANALYTICS_ENABLED && <script dangerouslySetInnerHTML={{ __html: CONSENT_DEFAULTS_SCRIPT }} />}
       </head>
-      <body>{children}</body>
+      {/* Loads gtm.js once, after hydration; the root layout never remounts */}
+      {ANALYTICS_ENABLED && <GoogleTagManager gtmId={GTM_ID} />}
+      <body>{children}{ANALYTICS_ENABLED && <TrackLinks />}</body>
     </html>
   );
 }

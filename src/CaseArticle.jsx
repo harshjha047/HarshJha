@@ -17,7 +17,7 @@ export function CaseArticle({ cs, next, actions }) {
   const block = (title, body) => <section><h2 style={LABEL}>{title}</h2>{body}</section>;
   const para = (t) => <p style={{ fontSize: 18, lineHeight: 1.6, margin: 0 }}>{t}</p>;
   return (
-    <article style={{ maxWidth: 1400, margin: "0 auto", padding: `clamp(40px,7vw,96px) ${PAD} 96px` }}>
+    <article data-project={cs.title} style={{ maxWidth: 1400, margin: "0 auto", padding: `clamp(40px,7vw,96px) ${PAD} 96px` }}>
       <div style={{ fontWeight: 500, fontSize: 15, ...MUTED }}>{cs.year} | {cs.kind}</div>
       <h1 className="clash" style={{ fontWeight: 600, fontSize: "clamp(44px,7.6vw,112px)", lineHeight: 1.04, letterSpacing: "-0.015em", margin: "12px 0 0", maxWidth: "14ch" }}>{cs.title}</h1>
       <p style={{ fontSize: "clamp(19px,1.8vw,24px)", lineHeight: 1.45, maxWidth: "46ch", margin: "24px 0 0" }}>{cs.summary}</p>
@@ -39,7 +39,7 @@ export function CaseArticle({ cs, next, actions }) {
       <div style={{ marginTop: 56, fontSize: 15, ...MUTED }}>{cs.stack}</div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 20 }}>
         {[["live", "Live site"], ["github", "GitHub"], ["play", "Google Play"], ["ios", "App Store"], ["ms", "Microsoft Store"]].filter(([k]) => cs[k]).map(([k, label]) => (
-          <a key={k} href={cs[k]} target="_blank" rel="noopener" className="case-link" style={caseLink}>{label} ↗</a>
+          <a key={k} href={cs[k]} data-link={k} target="_blank" rel="noopener" className="case-link" style={caseLink}>{label} ↗</a>
         ))}
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 40 }}>{actions(next)}</div>
