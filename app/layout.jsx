@@ -1,20 +1,14 @@
-import { PERSON, HOME_META, SITE_URL, OG_IMAGE } from "../src/data/site.js";
+import { PERSON, SITE_URL } from "../src/data/site.js";
 import "../src/index.css";
 import "../src/portfolio.css";
 
-/* Site-wide defaults; each page overrides title, description, canonical and OG fields. */
+/* Site-wide fields only. Title, description, canonical, robots and social tags come from src/seo/metadata.js per page. */
 export const metadata = {
   metadataBase: new URL(SITE_URL),
-  title: HOME_META.title,
-  description: HOME_META.description,
   applicationName: PERSON.name,
   authors: [{ name: PERSON.name, url: SITE_URL }],
   creator: PERSON.name,
   icons: { icon: { url: PERSON.image, type: "image/webp" } },
-  robots: { index: true, follow: true, "max-image-preview": "large" },
-  openGraph: { type: "website", siteName: PERSON.name, locale: "en_IN", images: [{ ...OG_IMAGE, alt: "Harsh Jha — Software Engineer" }] },
-  twitter: { card: "summary_large_image", images: [OG_IMAGE.url] },
-  alternates: { types: { "text/plain": "/llms.txt" } },
 };
 
 export const viewport = {

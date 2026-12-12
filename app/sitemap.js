@@ -1,9 +1,10 @@
 import { WORK } from "../src/data/portfolio.js";
 import { absoluteUrl, projectPath, isIndexable } from "../src/data/site.js";
 
+// No changefreq/priority (Google ignores both) and no lastModified: the data has no real edit dates, and build time would be a false signal.
 export default function sitemap() {
   return [
-    { url: absoluteUrl("/"), changeFrequency: "monthly", priority: 1 },
-    ...WORK.filter(isIndexable).map((p) => ({ url: absoluteUrl(projectPath(p)), changeFrequency: "yearly", priority: p.tier === "A" ? 0.8 : 0.5 })),
+    { url: absoluteUrl("/") },
+    ...WORK.filter(isIndexable).map((p) => ({ url: absoluteUrl(projectPath(p)) })),
   ];
 }

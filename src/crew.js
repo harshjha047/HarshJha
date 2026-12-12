@@ -17,8 +17,7 @@ const MAX_QUEUE = 14;
 const arrow = (c) =>
   `<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M1 1l15 8.2-6.6 1.6L6.4 18z" fill="${c}" stroke="#fff" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
 
-export function initCrew(root) {
-  if (!root || typeof window === "undefined") return () => {};
+function startCrew(root) {
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const seen = new WeakSet();
   const timers = new Set();
@@ -38,7 +37,9 @@ export function initCrew(root) {
   const layer = document.createElement("div");
   layer.className = "crew-layer";
   layer.setAttribute("aria-hidden", "true");
-  root.appendChild(layer);
+  // Lives in <body>, outside React's tree: the crew starts before hydration, and React 19 only tolerates foreign nodes there.
+  // Positions stay root-relative because .pf starts at the document origin.
+  document.body.appendChild(layer);
 
   const crew = CREW.map(([name, color]) => {
     const el = document.createElement("div");
@@ -146,4 +147,23 @@ export function initCrew(root) {
     crew.forEach((c) => clearTimeout(c.hide));
     layer.remove();
   };
+}
+
+/* One crew per root: the early start below and Portfolio's mount effect share the same instance. */
+let running = null;
+export function initCrew(root) {
+  if (!root || typeof window === "undefined") return () => {};
+  if (running?.root === root) return running.stop;
+  const stopCrew = startCrew(root);
+  const stop = () => { stopCrew(); if (running?.root === root) running = null; };
+  running = { root, stop };
+  return stop;
+}
+
+/* Start as soon as this module loads instead of after React hydrates: the hero headline (the LCP element)
+   only appears once the crew draws it, and hydration finishes seconds after the first paint on slow phones. */
+if (typeof document !== "undefined") {
+  const boot = () => initCrew(document.querySelector(".pf"));
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot, { once: true });
+  else boot();
 }

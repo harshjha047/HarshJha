@@ -4,6 +4,9 @@ import { WORK, WORK_CATS, JOBS, STACK, CLONES, findProject } from "./data/portfo
 import { SITE_URL, HOME_META, PERSON, RESUME_PATH, projectMeta, projectPath } from "./data/site.js";
 import { initSmoothScroll, scrollToId, stopScroll, startScroll } from "./smooth.js";
 import { initCrew } from "./crew.js";
+import { THEMES, PAD, MUTED, tag, bigBtn, byOrder, withBase, shotSrc } from "./ui.js";
+import { Flow, LogoTile } from "./CaseMedia.jsx";
+import { CaseArticle } from "./CaseArticle.jsx";
 
 /* ---------- static content ---------- */
 
@@ -47,10 +50,6 @@ const BRANDS = [
 const WORDS = ["Software", "Backend", "Full-stack", "Product"];
 const NEEDS = ["Web platform", "Mobile app", "Brand site", "Real-time / WebRTC", "Full-time role"];
 const AVAILABILITY = "Open to roles & freelance";
-const THEMES = {
-  light: { "--bg": "#ffffff", "--fg": "#000000", "--muted": "#6b6b6b", "--line": "rgba(0,0,0,.12)", "--soft": "#f4f4f4" },
-  dark: { "--bg": "#111111", "--fg": "#ffffff", "--muted": "#9a9a9a", "--line": "rgba(255,255,255,.16)", "--soft": "#1b1b1b" },
-};
 
 const THEME_KEY = "pf-theme";
 const initialDark = () => {
@@ -87,24 +86,15 @@ const applyHead = (p) => {
 const norm = (t) => t.replace(/\s+\d[\d.]*$/, "").trim();
 const STRIPES = "repeating-linear-gradient(135deg,rgba(127,127,127,.10) 0 10px,rgba(127,127,127,.17) 10px 20px)";
 /* Fallback only: projects without a local `img` get a remote screenshot of their live site. Prefer adding a local .webp to data/portfolio.js. */
-const shotSrc = (u, w = 960) => "https://s.wordpress.com/mshots/v1/" + encodeURIComponent(u) + `?w=${w}&h=${Math.round(w * 0.625)}`;
-const withBase = (src) => (src && src.startsWith("assets/") ? "/" + src : src);
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),textarea:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 const typeLabelOf = (p) => p.label || (p.client ? "Client" : "Personal");
-const byOrder = (a, b) => (a.order || 99) - (b.order || 99);
 
 /* ---------- shared styles ---------- */
 
-const PAD = "clamp(20px,4.5vw,64px)";
 const H2 = { fontFamily: "'Clash',sans-serif", fontWeight: 600, fontSize: "clamp(48px,7vw,96px)", lineHeight: 1.1, letterSpacing: "-0.01em", margin: 0 };
-const MUTED = { color: "var(--muted)" };
-const LABEL = { fontWeight: 500, fontSize: 14, color: "var(--muted)", margin: "0 0 12px" };
 const pill = (t) => ({ fontFamily: "inherit", fontWeight: 500, fontSize: 14, borderRadius: 999, padding: "7px 14px", cursor: "pointer", whiteSpace: "nowrap", flex: "none", border: `1px solid ${t.border}`, background: t.bg, color: t.fg });
-const tag = { fontWeight: 500, fontSize: 15, border: "1px solid var(--line)", borderRadius: 4, padding: "4px 14px" };
 const lineInput = { font: "inherit", fontWeight: 500, fontSize: 20, color: "var(--fg)", background: "transparent", border: 0, borderBottom: "1px solid var(--line)", padding: "12px 0", outline: "none" };
 const ctaBtn = { display: "inline-flex", alignItems: "center", fontWeight: 500, fontSize: 14, lineHeight: 1.2, whiteSpace: "nowrap", borderRadius: 999, padding: "10px 16px", border: "1px solid var(--line)", textDecoration: "none", transition: "transform .3s ease,border-color .2s ease" };
-const caseLink = { fontWeight: 500, fontSize: 15, border: "1px solid var(--line)", borderRadius: 999, padding: "8px 16px", textDecoration: "none" };
-const bigBtn = (solid) => ({ fontFamily: "inherit", fontWeight: 500, fontSize: 16, color: solid ? "var(--bg)" : "var(--fg)", background: solid ? "var(--fg)" : "transparent", border: solid ? 0 : "1px solid var(--line)", borderRadius: 999, padding: "16px 28px", cursor: "pointer", textDecoration: "none", display: "inline-block" });
 
 /* Plain left-clicks open the case study in place; middle-click / Cmd-click keep normal link behaviour */
 const inPlace = (fn) => (e) => {
@@ -131,23 +121,6 @@ function JobLogo({ k }) {
   );
 }
 
-/* How a project works, as a row of steps — used where there is no real screenshot to show */
-function Flow({ steps, big }) {
-  return (
-    <span className={big ? "flow big" : "flow"} role="img" aria-label={"How it works: " + steps.join(", then ")}>
-      {steps.map((st, i) => <span key={st} aria-hidden="true" style={{ display: "contents" }}>{i > 0 && <i>→</i>}<b>{st}</b></span>)}
-    </span>
-  );
-}
-
-function LogoTile({ src, big }) {
-  return (
-    <span style={{ position: "absolute", inset: 0, background: "#fff", display: "grid", placeItems: "center" }}>
-      <img src={src} alt="" loading="lazy" decoding="async" className="thumb-img" style={{ maxWidth: big ? "40%" : "55%", maxHeight: "45%", objectFit: "contain" }} />
-    </span>
-  );
-}
-
 /* Hover zoom is pure CSS (.card:hover .thumb-img), so hovering never re-renders the page */
 function Thumb({ p }) {
   const [imgOk, setImgOk] = useState(true);
@@ -161,17 +134,6 @@ function Thumb({ p }) {
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", display: "block", background: "#fff" }} />}
     </>
   );
-}
-
-function CaseImage({ cs }) {
-  const [failed, setFailed] = useState(false);
-  if (!cs.img && cs.flow) return <Flow steps={cs.flow} big />;
-  if (!cs.img && cs.logo) return <LogoTile src={cs.logo} big />;
-  const src = withBase(cs.img) || (cs.live ? shotSrc(cs.live, 1440) : null);
-  if (src && !failed) {
-    return <img src={src} alt={`${cs.title} — screenshot of the live site`} decoding="async" referrerPolicy="no-referrer" onError={() => setFailed(true)} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", objectPosition: "top", display: "block" }} />;
-  }
-  return <span aria-hidden="true" style={{ position: "absolute", left: 20, bottom: 16, fontFamily: "ui-monospace,Menlo,monospace", fontSize: 13, color: "#767676" }}>{cs.cat}</span>;
 }
 
 /* Ticking pieces live in their own components so only they re-render, not the whole page */
@@ -242,79 +204,6 @@ function SelectedCase({ p, i, onOpen }) {
         <span style={{ fontFamily: "ui-monospace,Menlo,monospace", fontSize: 11, color: "rgba(255,255,255,.55)", letterSpacing: ".06em" }}>{(p.stack || "").split(" · ").slice(0, 5).join(" · ")}</span>
       </span>
     </a>
-  );
-}
-
-/* The case study body: used in the in-page dialog and on the prerendered /work/<slug> page */
-function CaseArticle({ cs, next, actions }) {
-  const list = (items) => (
-    <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-      {items.map((pt) => <li key={pt} style={{ display: "flex", gap: 12, fontSize: 17 }}><span aria-hidden="true" style={{ flex: "none", ...MUTED }}>↳</span><span>{pt}</span></li>)}
-    </ul>
-  );
-  const block = (title, body) => <section><h2 style={LABEL}>{title}</h2>{body}</section>;
-  const para = (t) => <p style={{ fontSize: 18, lineHeight: 1.6, margin: 0 }}>{t}</p>;
-  return (
-    <article style={{ maxWidth: 1400, margin: "0 auto", padding: `clamp(40px,7vw,96px) ${PAD} 96px` }}>
-      <div style={{ fontWeight: 500, fontSize: 15, ...MUTED }}>{cs.year} | {cs.kind}</div>
-      <h1 className="clash" style={{ fontWeight: 600, fontSize: "clamp(44px,7.6vw,112px)", lineHeight: 1.04, letterSpacing: "-0.015em", margin: "12px 0 0", maxWidth: "14ch" }}>{cs.title}</h1>
-      <p style={{ fontSize: "clamp(19px,1.8vw,24px)", lineHeight: 1.45, maxWidth: "46ch", margin: "24px 0 0" }}>{cs.summary}</p>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 24 }}>{cs.tags.map((x) => <span key={x} style={{ ...tag, fontSize: 14 }}>{x}</span>)}</div>
-      <div style={{ marginTop: 48, aspectRatio: "16/8", width: "100%", borderRadius: 28, overflow: "hidden", position: "relative", background: "repeating-linear-gradient(135deg,#efefef 0 10px,#e6e6e6 10px 20px)" }}>
-        <CaseImage key={cs.id} cs={cs} />
-      </div>
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,320px),1fr))", gap: "40px 64px", marginTop: 64 }}>
-        {cs.problem && block("The problem", para(cs.problem))}
-        {cs.solution && block("The solution", para(cs.solution))}
-        {cs.contribution && block("My contribution", para(cs.contribution))}
-        {cs.challenges?.length > 0 && block("Technical challenges", list(cs.challenges))}
-        {cs.points.length > 0 && block("What I built", list(cs.points))}
-        {cs.outcome && block("Outcome", <>
-          <p className="clash" style={{ fontWeight: 600, fontSize: 32, lineHeight: 1.15, margin: 0 }}>{cs.outcome}</p>
-          {cs.outcomeNote && <p style={{ fontSize: 15, lineHeight: 1.55, margin: "14px 0 0", ...MUTED }}>{cs.outcomeNote}</p>}
-        </>)}
-      </div>
-      <div style={{ marginTop: 56, fontSize: 15, ...MUTED }}>{cs.stack}</div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 20 }}>
-        {[["live", "Live site"], ["github", "GitHub"], ["play", "Google Play"], ["ios", "App Store"], ["ms", "Microsoft Store"]].filter(([k]) => cs[k]).map(([k, label]) => (
-          <a key={k} href={cs[k]} target="_blank" rel="noopener" className="case-link" style={caseLink}>{label} ↗</a>
-        ))}
-      </div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 40 }}>{actions(next)}</div>
-    </article>
-  );
-}
-
-/* ---------- prerendered project page (what crawlers and no-JS visitors get at /work/<slug>) ---------- */
-
-export function StaticProjectPage({ project }) {
-  const flagship = WORK.filter((p) => p.tier === "A" && p.id !== project.id).sort(byOrder);
-  const sameTier = WORK.filter((p) => p.tier === project.tier).sort(byOrder);
-  const i = sameTier.findIndex((p) => p.id === project.id);
-  const next = sameTier.length > 1 ? sameTier[(i + 1) % sameTier.length] : flagship[0];
-  return (
-    <div className="pf" style={THEMES.light}>
-      <nav aria-label="Main" style={{ maxWidth: 1400, margin: "0 auto", padding: `18px ${PAD}`, display: "flex", gap: 16, flexWrap: "wrap", fontSize: 14, ...MUTED }}>
-        <a href="/">Harsh Jha</a><a href="/#work">Work</a><a href="/#about">About</a><a href="/#experience">Experience</a><a href="/#contact">Contact</a><a href={RESUME}>Résumé</a>
-      </nav>
-      <main>
-        <CaseArticle cs={project} next={next} actions={(n) => <>
-          <a href="/#contact" style={bigBtn(true)}>Build something like this ↗</a>
-          {n && <a href={projectPath(n)} style={bigBtn(false)}>Next: {n.title}</a>}
-        </>} />
-        <section aria-labelledby="more-h" style={{ maxWidth: 1400, margin: "0 auto", padding: `0 ${PAD} 64px` }}>
-          <h2 id="more-h" style={LABEL}>More case studies by Harsh Jha</h2>
-          <ul style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-            {flagship.map((p) => <li key={p.id}><a href={projectPath(p)} className="case-link" style={caseLink}>{p.title}</a></li>)}
-            <li><a href="/#archive" className="case-link" style={caseLink}>All {WORK.length} projects</a></li>
-          </ul>
-        </section>
-      </main>
-      <footer style={{ maxWidth: 1400, margin: "0 auto", padding: `24px ${PAD} 40px`, fontSize: 13, display: "flex", flexWrap: "wrap", gap: 20, ...MUTED }}>
-        <span>© Harsh Jha — Software Engineer, Noida, India</span>
-        <a href={LINKEDIN} rel="noopener">LinkedIn</a><a href={GITHUB} rel="noopener">GitHub</a><a href={`mailto:${EMAIL}`}>{EMAIL}</a><a href={PHONE_HREF}>{PHONE}</a>
-      </footer>
-    </div>
   );
 }
 
@@ -535,7 +424,8 @@ export default function Portfolio() {
               <span>SDE @ GoRevive</span>
               <span>Noida · <Clock /> IST</span>
             </div>
-            <h1 className="clash" style={{ fontWeight: 600, fontSize: "clamp(40px,6vw,96px)", lineHeight: 1.22, letterSpacing: "-0.01em", margin: 0 }}>
+            {/* Stable accessible name: the rotating word and the portrait's alt text would otherwise change or interrupt it */}
+            <h1 className="clash" aria-label={`Hi, I’m Harsh Jha, a ${WORDS[0]} Engineer.`} style={{ fontWeight: 600, fontSize: "clamp(40px,6vw,96px)", lineHeight: 1.22, letterSpacing: "-0.01em", margin: 0 }}>
               <span style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "0 .2em" }}><span className="rv">Hi, I’m Harsh Jha,</span>
                 <span className="avatar rv" style={{ display: "inline-block", width: "1.45em", height: "1.45em", borderRadius: "50%", overflow: "hidden", flex: "none", transition: "transform .35s cubic-bezier(.3,1.6,.5,1)" }}>
                   <img src="/assets/harsh.webp" alt="Portrait of Harsh Jha" width="160" height="160" fetchPriority="high" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
@@ -546,7 +436,7 @@ export default function Portfolio() {
             </h1>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: "34ch", margin: "0 0 .6em" }}>
-            <dl style={{ display: "grid", gridTemplateColumns: "repeat(3,auto)", justifyContent: "start", columnGap: 32, margin: 0, whiteSpace: "nowrap" }}>
+            <dl className="hero-stats" style={{ display: "grid", gridTemplateColumns: "repeat(3,auto)", justifyContent: "start", columnGap: 32, margin: 0 }}>
               {[["Projects here", String(all.length)], ["Years building", "3Yrs"], ["Years coding", "6Yrs"]].map(([k, v]) => (
                 <div key={k} className="rv"><dt style={{ fontSize: 13, ...MUTED }}>{k}</dt><dd className="clash" style={{ margin: "2px 0 0", fontWeight: 600, fontSize: 36, lineHeight: 1.1 }}>{v}</dd></div>
               ))}
@@ -762,7 +652,7 @@ export default function Portfolio() {
       </main>
 
       <footer inert={bg} style={{ maxWidth: 1400, margin: "0 auto", padding: `clamp(120px,16vw,220px) ${PAD} 40px` }}>
-        <div style={{ fontSize: 16 }}>Need more information about me? Here’s my <a href={RESUME} target="_blank" rel="noopener" style={MUTED}>↗ Résumé</a></div>
+        <div style={{ fontSize: 16 }}>Need more information about me? Here’s my <a href={RESUME} target="_blank" rel="noopener" style={{ ...MUTED, textDecoration: "underline", textUnderlineOffset: 3 }}>↗ Résumé</a></div>
         <div className="clash" style={{ fontWeight: 500, fontSize: "clamp(40px,6vw,80px)", lineHeight: 1.2, ...MUTED, marginTop: "clamp(48px,8vw,96px)" }}>GitHub:</div>
         <a href={GITHUB} target="_blank" rel="noopener me" className="clash gh" style={{ display: "inline-block", fontWeight: 500, fontSize: "clamp(40px,6vw,80px)", lineHeight: 1.2, color: "var(--fg)", textDecoration: "none", transition: "letter-spacing .3s ease" }}>@harshjha047</a>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", gap: 12, marginTop: 64, fontSize: 13, ...MUTED }}>

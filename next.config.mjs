@@ -6,7 +6,7 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://s.wordpress.com", // s.wordpress.com: live-site screenshot fallback
+  "img-src 'self' data: https://s.wordpress.com https://*.wp.com", // mshots screenshot fallback; redirects to s0.wp.com while generating
   "font-src 'self'",
   `connect-src 'self'${contactEndpoint ? " " + contactEndpoint : ""}${isDev ? " ws:" : ""}`,
   "form-action 'self' mailto:",

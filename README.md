@@ -27,7 +27,8 @@ Every page is prerendered at build time (static, no server work per request):
 | `/llms.txt` | `app/llms.txt/route.js` | Plain-text site map for LLMs |
 
 - `src/data/site.js` — identity, contact details and page metadata: the one place to change them.
-- `src/seo/` — JSON-LD builders and the `<JsonLd>` tag.
+- `src/seo/` — per-page metadata builder (`metadata.js`), JSON-LD builders and the `<JsonLd>` tag.
+- `src/CaseArticle.jsx` — case-study content, rendered on the server for `/work/<slug>`; `src/CaseMedia.jsx` holds its small client-side image fallback; `src/ui.js` the shared style tokens.
 - `src/Portfolio.jsx` — the interactive page (client component). Clicking a project opens it in place and updates the URL; loading `/work/<slug>` directly serves the standalone project page.
 - `next.config.mjs` — security headers (CSP, HSTS, frame denial, and more).
 
@@ -44,6 +45,8 @@ npm install
 npm run dev       # http://localhost:3000
 npm run build     # production build in .next/
 npm run start     # serve the production build
+npm run test:seo  # SEO regression check over the build (titles, canonicals, social tags, JSON-LD, sitemap, links)
+SEO_BASE_URL=http://localhost:3000 npm run test:seo   # also checks HTTP status codes against a running server
 ```
 
 Deploy on Vercel (framework preset: Next.js) and add `harshjha.dev` under Project → Domains.
