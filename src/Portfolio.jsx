@@ -615,7 +615,7 @@ export default function Portfolio() {
         </section>
 
         {/* contact */}
-        <section id="contact" aria-labelledby="contact-h" style={{ scrollMarginTop: 72, paddingTop: "clamp(96px,12vw,180px)", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: "40px clamp(40px,6vw,96px)", alignItems: "start" }}>
+        <section id="contact" aria-labelledby="contact-h" data-clarity-mask="true" style={{ scrollMarginTop: 72, paddingTop: "clamp(96px,12vw,180px)", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: "40px clamp(40px,6vw,96px)", alignItems: "start" }}>
           <div>
             <h2 id="contact-h" className="rv" style={{ ...H2, lineHeight: 1.05 }}>Let’s work together</h2>
             <p style={{ fontSize: 18, ...MUTED, margin: "20px 0 0", maxWidth: "40ch" }}>Have a product to build or a role to fill? Send a short brief — I reply within a day.</p>
@@ -665,6 +665,7 @@ export default function Portfolio() {
             <a href={LINKEDIN} target="_blank" rel="noopener me">LinkedIn</a>
             <a href={INSTAGRAM} target="_blank" rel="noopener">Instagram</a>
             <a href={GITHUB} target="_blank" rel="noopener me">GitHub</a>
+            <button type="button" data-consent-open className="consent-link">Privacy preferences</button>
           </span>
           <span>Noida, India · <Clock /> IST</span>
         </div>

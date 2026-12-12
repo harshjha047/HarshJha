@@ -75,6 +75,7 @@ export function StaticProjectPage({ project }) {
       <footer style={{ maxWidth: 1400, margin: "0 auto", padding: `24px ${PAD} 40px`, fontSize: 13, display: "flex", flexWrap: "wrap", gap: 20, ...MUTED }}>
         <span>© Harsh Jha — Software Engineer, Noida, India</span>
         <a href={LINKEDIN} rel="noopener">LinkedIn</a><a href={GITHUB} rel="noopener">GitHub</a><a href={`mailto:${EMAIL}`}>{EMAIL}</a><a href={PHONE_HREF}>{PHONE}</a>
+        <button type="button" data-consent-open className="consent-link">Privacy preferences</button>
       </footer>
     </div>
   );

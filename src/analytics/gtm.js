@@ -1,4 +1,5 @@
 /* global process -- build-time env, read on the server and in next.config.mjs */
+import { CONSENT_KEY, parseConsent, applyConsent, cleanUrl } from "./consent.js";
 /*
   Google Tag Manager switch, shared by app/layout.jsx (renders it) and next.config.mjs (CSP).
   On only for production builds of the production deployment (not `next dev`, not Vercel preview
@@ -11,24 +12,25 @@ export const ANALYTICS_ENABLED =
   (process.env.VERCEL_ENV || "production") === "production" &&
   /^GTM-[A-Z0-9]{4,12}$/.test(GTM_ID);
 
-/* EEA, UK and Switzerland: analytics storage is denied by default (cookieless pings only) */
-const CONSENT_REGIONS = [
-  "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "LU",
-  "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE", "IS", "LI", "NO", "GB", "CH",
-];
+/*
+  Runs in <head> before GTM loads. Everything is denied by default, everywhere; a saved choice is
+  replayed before any tag can fire, and URL parameters other than utm_* are dropped so they never
+  reach GA4 or Clarity. The consent-on class shows the footer's "Privacy preferences" button.
+*/
+export const CONSENT_DEFAULTS_SCRIPT = `(function(w){var dl=w.dataLayer=w.dataLayer||[];function g(){dl.push(arguments)}
+g('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied'});
+g('set','ads_data_redaction',true);
+w.document.documentElement.classList.add('consent-on');
+try{var p=(${cleanUrl})(w.location.href);if(p)w.history.replaceState(w.history.state,'',p)}catch(e){}
+var c=null;try{c=(${parseConsent})(w.localStorage.getItem(${JSON.stringify(CONSENT_KEY)}))}catch(e){}
+if(c)(${applyConsent})(w,c,null);})(window);`;
 
 /*
-  Consent Mode v2 defaults. Must run before GTM loads, so it is an inline script in <head>.
-  Ads are denied everywhere; a future consent banner only needs to call gtag('consent', 'update', ...).
+  Minimum CSP additions for the tags GTM loads: GA4 (Google's tag-platform CSP guide) and Microsoft
+  Clarity (its tag at www.clarity.ms loads scripts.clarity.ms, sends to [a-z].clarity.ms, syncs via c.bing.com)
 */
-export const CONSENT_DEFAULTS_SCRIPT = `(function(w){w.dataLayer=w.dataLayer||[];function g(){w.dataLayer.push(arguments)}
-g('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'granted'});
-g('consent','default',{analytics_storage:'denied',region:${JSON.stringify(CONSENT_REGIONS)}});
-g('set','ads_data_redaction',true);})(window);`;
-
-/* Minimum CSP additions for GTM and GA4 tags loaded through it (Google's tag-platform CSP guide) */
 export const GTM_CSP = {
-  script: "https://www.googletagmanager.com",
-  img: "https://*.google-analytics.com https://*.googletagmanager.com",
-  connect: "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com",
+  script: "https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms",
+  img: "https://*.google-analytics.com https://*.googletagmanager.com https://*.clarity.ms https://c.bing.com",
+  connect: "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.clarity.ms",
 };
