@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WORK, WORK_CATS, JOBS, STACK, CLONES, findProject } from "./data/portfolio.js";
-import { SITE_URL, HOME_META, PERSON, RESUME_PATH, projectMeta, projectPath } from "./data/site.js";
+import { HOME_META, PERSON, RESUME_PATH, projectMeta, projectPath } from "./data/site.js";
 import { initSmoothScroll, scrollToId, stopScroll, startScroll } from "./smooth.js";
 import { initCrew } from "./crew.js";
 import { THEMES, PAD, MUTED, tag, bigBtn, byOrder, withBase, shotSrc } from "./ui.js";
@@ -69,18 +69,12 @@ const caseFromLocation = () => {
   return p ? p.id : null;
 };
 
-/* Keep the tab title, description and canonical in step with the open view */
+/* Keep the tab title in step with the open view. Canonical/description/og tags are left to
+   Next.js metadata: rewriting them here made React re-insert the server copies on hydration
+   (two canonicals), and crawlers get each /work/<slug> page's own server-rendered tags. */
 const applyHead = (p) => {
   if (typeof document === "undefined") return;
-  const meta = p ? projectMeta(p) : HOME_META;
-  const url = SITE_URL + (p ? projectPath(p) : "/");
-  document.title = meta.title;
-  const set = (sel, val) => document.head.querySelector(sel)?.setAttribute(sel.startsWith("link") ? "href" : "content", val);
-  set('meta[name="description"]', meta.description);
-  set('link[rel="canonical"]', url);
-  set('meta[property="og:title"]', meta.title);
-  set('meta[property="og:description"]', meta.description);
-  set('meta[property="og:url"]', url);
+  document.title = (p ? projectMeta(p) : HOME_META).title;
 };
 
 const norm = (t) => t.replace(/\s+\d[\d.]*$/, "").trim();
@@ -108,7 +102,7 @@ const inPlace = (fn) => (e) => {
 function BrandLogo({ b }) {
   const [failed, setFailed] = useState(false);
   if (b.src && !failed) {
-    return <img src={b.src} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} style={{ maxWidth: "100%", maxHeight: b.tall ? 66 : 48, objectFit: "contain", display: "block" }} />;
+    return <img src={b.src} alt={b.name} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} style={{ maxWidth: "100%", maxHeight: b.tall ? 66 : 48, objectFit: "contain", display: "block" }} />;
   }
   return <span style={{ display: "block", fontFamily: "'Clash',sans-serif", fontWeight: 600, fontSize: 20, letterSpacing: "-0.01em", color: "#111", textAlign: "center", lineHeight: 1.15 }}>{b.name}</span>;
 }

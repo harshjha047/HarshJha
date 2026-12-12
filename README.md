@@ -46,8 +46,10 @@ npm run dev       # http://localhost:3000
 npm run build     # production build in .next/
 npm run start     # serve the production build
 npm run test:seo  # SEO regression check over the build (titles, canonicals, social tags, JSON-LD, sitemap, links)
-SEO_BASE_URL=http://localhost:3000 npm run test:seo   # also checks HTTP status codes against a running server
+SEO_BASE_URL=http://localhost:3000 npm run test:seo   # also checks HTTP status codes, served canonicals and Link headers
 ```
+
+`test:seo` expects every URL on `https://harshjha.dev` (override with `SEO_EXPECTED_ORIGIN`), so a wrong `NEXT_PUBLIC_SITE_URL` fails the check.
 
 Deploy on Vercel (framework preset: Next.js) and add `harshjha.dev` under Project → Domains.
 

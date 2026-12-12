@@ -32,7 +32,7 @@ export const OG_IMAGE = { url: "/og.jpg", width: 1200, height: 630 };
 export const HOME_META = {
   title: "Harsh Jha — Software Engineer",
   description:
-    "Harsh Jha is a software engineer in Noida, India, building business software end to end: B2B commerce and payments, CRM and billing systems, real-time support tools, private AI assistants and the infrastructure behind them.",
+    "Harsh Jha is a software engineer in Noida, India, building B2B commerce, payments, CRM and billing systems, real-time support tools and private AI assistants.",
   ogDescription:
     "Software engineer building B2B commerce, CRM and billing systems, real-time support tools, private AI assistants and their infrastructure.",
 };

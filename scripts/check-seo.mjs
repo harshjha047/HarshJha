@@ -16,9 +16,15 @@ const decode = (s) => s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/
 const all = (html, re) => [...html.matchAll(re)].map((m) => decode(m[1]));
 const meta = (html, attr, key) => all(html, new RegExp(`<meta ${attr}="${key}" content="([^"]*)"`, "g"));
 
+/* The production origin is fixed here, not read from the build, so a wrong NEXT_PUBLIC_SITE_URL fails the check */
+const origin = (process.env.SEO_EXPECTED_ORIGIN || "https://harshjha.dev").replace(/\/+$/, "");
+const canonicalTags = (html) => html.match(/<link\b[^>]*\brel=["']?canonical\b[^>]*>/gi) || [];
+const hrefOf = (tag) => decode(tag.match(/\bhref="([^"]*)"/)?.[1] ?? "");
+
 const sitemap = await readFile(path.join(appDir, "sitemap.xml.body"), "utf8");
 const sitemapUrls = all(sitemap, /<loc>([^<]+)<\/loc>/g);
-const origin = new URL(sitemapUrls[0]).origin;
+const badSitemapUrls = sitemapUrls.filter((u) => !u.startsWith(origin + "/"));
+if (badSitemapUrls.length) throw new Error(`sitemap URLs not on ${origin}: ${badSitemapUrls.slice(0, 3).join(", ")}`);
 
 const workFiles = (await readdir(path.join(appDir, "work"))).filter((f) => f.endsWith(".html"));
 const pages = [["/", "index.html"], ...workFiles.map((f) => ["/work/" + f.replace(/\.html$/, ""), path.join("work", f)])];
@@ -29,6 +35,7 @@ const warnings = [];
 const seenTitles = new Map();
 const seenDescriptions = new Map();
 const noindexRoutes = new Set();
+const imageStats = { total: 0, decorative: 0 };
 
 for (const [route, file] of pages) {
   const html = await readFile(path.join(appDir, file), "utf8");
@@ -51,17 +58,27 @@ for (const [route, file] of pages) {
   const description = descriptions[0] || "";
   if (seenDescriptions.has(description)) fail(`duplicate description also used by ${seenDescriptions.get(description)}`);
   seenDescriptions.set(description, route);
-  if (description.length < 70 || description.length > 170) warnings.push(`${route}: description is ${description.length} chars`);
+  if (description.length < 70 || description.length > 160) warnings.push(`${route}: description is ${description.length} chars`);
 
-  const canonicals = all(html, /<link rel="canonical" href="([^"]*)"/g);
+  const canonicals = canonicalTags(html).map(hrefOf);
   if (canonicals.length !== 1) fail(`expected 1 canonical, found ${canonicals.length}`);
   else if (canonicals[0].replace(/\/$/, "") !== expectedUrl) fail(`canonical ${canonicals[0]} should be ${expectedUrl}`);
 
-  const ogUrl = meta(html, "property", "og:url")[0];
-  if (!ogUrl || ogUrl.replace(/\/$/, "") !== expectedUrl) fail(`og:url ${ogUrl} should be ${expectedUrl}`);
+  const ogUrls = meta(html, "property", "og:url");
+  if (ogUrls.length !== 1 || ogUrls[0].replace(/\/$/, "") !== expectedUrl) fail(`og:url [${ogUrls.join(", ")}] should be exactly ${expectedUrl}`);
   for (const key of ["og:title", "og:description", "og:image", "og:type", "og:site_name", "og:locale"]) {
     if (!meta(html, "property", key).length) fail(`missing ${key}`);
   }
+  for (const img of [...meta(html, "property", "og:image"), ...meta(html, "name", "twitter:image")]) {
+    if (!img.startsWith(origin + "/")) fail(`social image ${img} is not on ${origin}`);
+  }
+
+  /* Every <img> needs an alt attribute; alt="" is correct for decorative/redundant images, so it is only counted */
+  const imgs = html.match(/<img\b[^>]*>/gi) || [];
+  const noAlt = imgs.filter((t) => !/\balt=/i.test(t));
+  if (noAlt.length) fail(`${noAlt.length} <img> without an alt attribute, e.g. ${noAlt[0].slice(0, 90)}`);
+  imageStats.total += imgs.length;
+  imageStats.decorative += imgs.filter((t) => /\balt=""/.test(t)).length;
   const card = meta(html, "name", "twitter:card")[0];
   if (card !== "summary_large_image") fail(`twitter:card is ${card}, expected summary_large_image`);
 
@@ -107,14 +124,26 @@ for (const url of all(llms, /\]\((https?:[^)]+)\)/g).filter((u) => u.startsWith(
   if (!routes.has(p) && !existsSync(path.join(root, "public", p))) errors.push(`llms.txt links to missing ${p}`);
 }
 
+/* Client code must not rewrite head tags that Next.js metadata owns: on hydration React re-inserts the
+   server copy next to the edited one, so the rendered DOM ends up with two canonicals. */
+const chunkDir = path.join(root, ".next", "static");
+const chunks = (await readdir(chunkDir, { recursive: true })).filter((f) => f.endsWith(".js"));
+for (const f of chunks) {
+  const js = await readFile(path.join(chunkDir, f), "utf8");
+  if (/rel=\\?["']canonical\\?["']\]|property=\\?["']og:url\\?["']\]/.test(js)) errors.push(`client chunk ${f} selects the canonical/og:url tag (rewrites Next.js metadata)`);
+}
+
 /* HTTP checks against a running production server: SEO_BASE_URL=http://localhost:3000 npm run test:seo */
 const base = process.env.SEO_BASE_URL?.replace(/\/$/, "");
 if (base) {
   const status = async (p) => (await fetch(base + p, { redirect: "manual" })).status;
   for (const url of sitemapUrls) {
     const p = new URL(url).pathname;
-    const s = await status(p);
-    if (s !== 200) errors.push(`HTTP ${s} for sitemap URL ${p}`);
+    const res = await fetch(base + p, { redirect: "manual" });
+    if (res.status !== 200) { errors.push(`HTTP ${res.status} for sitemap URL ${p}`); continue; }
+    if (/rel="?canonical/i.test(res.headers.get("link") || "")) errors.push(`${p}: canonical sent in the Link header as well as the HTML`);
+    const canon = canonicalTags(await res.text()).map(hrefOf);
+    if (canon.length !== 1 || canon[0].replace(/\/$/, "") !== url.replace(/\/$/, "")) errors.push(`${p}: served HTML has canonicals [${canon.join(", ")}], expected ${url}`);
   }
   for (const p of ["/work/this-project-does-not-exist", "/no-such-page"]) {
     const s = await status(p);
@@ -130,5 +159,5 @@ if (base) {
 
 warnings.forEach((w) => console.warn("warn  " + w));
 errors.forEach((e) => console.error("FAIL  " + e));
-console.log(`\n${pages.length} pages, ${sitemapUrls.length} sitemap URLs, ${noindexRoutes.size} noindex · ${errors.length} errors, ${warnings.length} warnings`);
+console.log(`\norigin ${origin} · ${pages.length} pages, ${sitemapUrls.length} sitemap URLs, ${noindexRoutes.size} noindex · ${imageStats.total} <img> (${imageStats.decorative} alt="") · ${errors.length} errors, ${warnings.length} warnings`);
 process.exit(errors.length ? 1 : 0);
