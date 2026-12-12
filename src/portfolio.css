@@ -85,7 +85,10 @@ body { margin: 0; }
 
 /* blocks the design crew draws in (see crew.js). Gated on .js (set in index.html) so the
    prerendered HTML stays readable for visitors and crawlers without JavaScript. */
-.js .pf .rv { opacity: 0; transform: translateY(32px); filter: blur(4px); transition: opacity 1.1s cubic-bezier(.16,1,.3,1), transform 1.1s cubic-bezier(.16,1,.3,1), filter 1.1s ease; }
+/* Outside the hero, blocks are visible immediately, with the same final state a drawn block gets (.rv.in),
+   so hover effects behave exactly as before. Only the hero ([data-crew]) starts hidden for the crew to draw. */
+.js .pf .rv { opacity: 1; transform: none; filter: none; transition: opacity 1.1s cubic-bezier(.16,1,.3,1), transform 1.1s cubic-bezier(.16,1,.3,1), filter 1.1s ease; }
+.js .pf [data-crew] .rv { opacity: 0; transform: translateY(32px); filter: blur(4px); }
 .js .pf .rv.draft { opacity: 0.6; transform: none; filter: blur(1.5px) grayscale(1); transition: opacity .35s ease, transform .45s cubic-bezier(.16,1,.3,1), filter .35s ease; }
 .js .pf .rv.in { opacity: 1; transform: none; filter: none; }
 /* The crew layer is appended to <body> (see crew.js), so these rules are not scoped to .pf.
@@ -126,5 +129,5 @@ body { margin: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .pf .grain, .crew-layer { display: none; }
-  .js .pf .rv { opacity: 1; transform: none; filter: none; }
+  .js .pf .rv, .js .pf [data-crew] .rv { opacity: 1; transform: none; filter: none; }
 }

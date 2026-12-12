@@ -1,5 +1,5 @@
 /*
-  "Design crew": a few named cursors that draw each `.rv` block as it scrolls into view —
+  "Design crew": a few named cursors that draw each `.rv` block of the hero ([data-crew]) as it scrolls into view —
   fly to its top-left corner, drag a selection box to the bottom-right, then let the block resolve.
   Pure DOM work (Web Animations API), so React never re-renders because of it.
   Skipped entirely for reduced-motion visitors: blocks just appear.
@@ -19,7 +19,6 @@ const arrow = (c) =>
 
 function startCrew(root) {
   const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const seen = new WeakSet();
   const timers = new Set();
   const later = (fn, ms) => { const id = setTimeout(() => { timers.delete(id); fn(); }, ms); timers.add(id); return id; };
 
@@ -27,12 +26,13 @@ function startCrew(root) {
 
   // reduced motion (or no IntersectionObserver): no crew, everything simply visible
   if (reduce || typeof IntersectionObserver === "undefined") {
-    const revealAll = () => root.querySelectorAll(".rv:not(.in)").forEach(show);
-    revealAll();
-    const mo = new MutationObserver(revealAll);
-    mo.observe(root, { childList: true, subtree: true });
-    return () => mo.disconnect();
+    root.querySelectorAll("[data-crew] .rv").forEach(show);
+    return () => {};
   }
+
+  // Only the hero ([data-crew]) is drawn by the crew; every other block is visible from the start (see portfolio.css).
+  const blocks = [...(root.querySelector("[data-crew]")?.querySelectorAll(".rv") ?? [])];
+  if (!blocks.length) return () => {};
 
   const layer = document.createElement("div");
   layer.className = "crew-layer";
@@ -49,13 +49,15 @@ function startCrew(root) {
     return { el, color, busy: false, shown: false, x: 0, y: 0, hide: null };
   });
   const queue = [];
+  // once every hero block is drawn the crew has nothing left to do: stop observing
+  const reveal = (el) => { show(el); if (blocks.every((b) => b.classList.contains("in"))) io.disconnect(); };
 
   const nextInView = () => {
     while (queue.length) {
       const el = queue.shift();
       if (!el.isConnected) continue;
       const r = el.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > window.innerHeight) { show(el); continue; }
+      if (r.bottom < 0 || r.top > window.innerHeight) { reveal(el); continue; }
       return el;
     }
     return null;
@@ -111,7 +113,7 @@ function startCrew(root) {
       );
       drag.onfinish = () => {
         c.x = x + w; c.y = y + h;
-        show(el);
+        reveal(el);
         box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: 180, fill: "forwards" }).onfinish = () => box.remove();
         c.busy = false;
         c.hide = later(() => { if (!c.busy) { c.el.style.opacity = "0"; c.shown = false; } }, 1400);
@@ -124,25 +126,15 @@ function startCrew(root) {
     entries.forEach((e) => {
       if (!e.isIntersecting) return;
       io.unobserve(e.target);
-      if (queue.length >= MAX_QUEUE) show(e.target); // scrolled fast: don't make anyone wait
+      if (queue.length >= MAX_QUEUE) reveal(e.target); // scrolled fast: don't make anyone wait
       else queue.push(e.target);
     });
     pump();
   }, { threshold: 0.12, rootMargin: "0px 0px -6% 0px" });
-
-  const scan = () => root.querySelectorAll(".rv").forEach((el) => {
-    if (seen.has(el)) return;
-    seen.add(el);
-    io.observe(el);
-  });
-  scan();
-  // blocks that mount later (e.g. the archive) get picked up too
-  const mo = new MutationObserver(scan);
-  mo.observe(root, { childList: true, subtree: true });
+  blocks.forEach((el) => io.observe(el));
 
   return () => {
     io.disconnect();
-    mo.disconnect();
     timers.forEach(clearTimeout);
     crew.forEach((c) => clearTimeout(c.hide));
     layer.remove();

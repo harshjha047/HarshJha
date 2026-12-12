@@ -416,8 +416,8 @@ export default function Portfolio() {
       </nav>
 
       <main id="top" inert={bg} style={{ maxWidth: 1400, margin: "0 auto", padding: `0 ${PAD}` }}>
-        {/* hero */}
-        <section style={{ minHeight: "calc(100svh - 72px)", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", alignContent: "flex-end", gap: "32px 48px", padding: "40px 0 clamp(32px,6vh,64px)" }}>
+        {/* hero: the only section the design crew draws (src/crew.js) */}
+        <section data-crew style={{ minHeight: "calc(100svh - 72px)", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-end", alignContent: "flex-end", gap: "32px 48px", padding: "40px 0 clamp(32px,6vh,64px)" }}>
           <div style={{ display: "flex", flexDirection: "column", gap: "clamp(12px,2vh,20px)", minWidth: 0, flex: "0 1 auto" }}>
             <div className="rv" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "12px 28px", fontSize: 14, ...MUTED, alignSelf: "flex-start" }}>
               <span>{AVAILABILITY}</span>
