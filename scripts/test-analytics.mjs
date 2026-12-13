@@ -34,7 +34,7 @@ console.log("analytics helper: all checks passed");
 
 /* ---------- consent ---------- */
 import vm from "node:vm";
-import { CONSENT_KEY, CONSENT_VERSION, parseConsent, serializeConsent, applyConsent, cleanUrl, clearCookies } from "../src/analytics/consent.js";
+import { CONSENT_KEY, CONSENT_VERSION, parseConsent, serializeConsent, applyConsent, commitConsent, cleanUrl, clearCookies } from "../src/analytics/consent.js";
 
 // stored value: only the two choices and the version; anything else means "ask again"
 assert.deepEqual(parseConsent(serializeConsent({ analytics: true, clarity: false })), { analytics: true, clarity: false });
@@ -134,6 +134,93 @@ for (const opts of [{ stored: "garbage" }, { storageThrows: true }]) {
 // personal data in the landing URL is gone before any tag could read it
 b = boot({ href: "https://harshjha.dev/work/x?email=hi%40example.com&utm_campaign=cv" });
 assert.deepEqual(b.replaced, ["/work/x?utm_campaign=cv"]);
+
+// returning visitor who accepted everything: each tag event once per page load
+b = boot({ stored: serializeConsent({ analytics: true, clarity: true }) });
+assert.deepEqual(events(b.win.dataLayer), ["analytics_consent_granted", "clarity_consent_granted"]);
+
+/* saving on the page (commitConsent): revocations apply now, new grants wait for the reload */
+const page = ({ prev = null, storage = "ok", cookie = "" } = {}) => {
+  const store = new Map(prev ? [[CONSENT_KEY, serializeConsent(prev)]] : []);
+  const writes = [];
+  const w = {
+    location: { hostname: "harshjha.dev" },
+    document: { get cookie() { return cookie; }, set cookie(v) { writes.push(v); } },
+    localStorage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => { if (storage !== "ok") throw new Error("QuotaExceeded"); store.set(k, v); },
+      removeItem: (k) => { if (storage === "blocked") throw new Error("SecurityError"); store.delete(k); },
+    },
+  };
+  if (prev) applyConsent(w, prev, null); // what this page's <head> script already did
+  const mark = (w.dataLayer || []).length;
+  const save = (next) => {
+    const reload = commitConsent(w, next, prev);
+    const dl = (w.dataLayer || []).slice(mark);
+    return { reload, events: events(dl), consent: consentCalls(dl), stored: store.get(CONSENT_KEY) ?? null, writes };
+  };
+  return { w, save };
+};
+const A = { analytics: true, clarity: false }, C = { analytics: false, clarity: true };
+const ALL = { analytics: true, clarity: true }, NONE = { analytics: false, clarity: false };
+
+// analytics only -> Clarity only: GA4 revoked now, Clarity only after the reload, exactly once
+let p = page({ prev: A, cookie: "_ga=1; _ga_X=2; pf-theme=dark" });
+let r = p.save(C);
+assert.equal(r.reload, true);
+assert.equal(r.stored, serializeConsent(C), "saved before the reload");
+assert.deepEqual(r.events, [], "no clarity_consent_granted before the reload");
+assert.deepEqual(r.consent, [["update", { analytics_storage: "denied", ...ADS_DENIED }]]);
+assert.equal(p.w.clarity, undefined, "Clarity not started before the reload");
+assert.ok(r.writes.some((s) => s.startsWith("_ga=;")) && r.writes.some((s) => s.startsWith("_ga_X=;")));
+assert.deepEqual(events(boot({ stored: r.stored }).win.dataLayer), ["clarity_consent_granted"]);
+
+// Clarity only -> analytics only: Clarity stopped now, GA4 only after the reload, exactly once
+p = page({ prev: C, cookie: "_clck=1" });
+r = p.save(A);
+assert.equal(r.reload, true);
+assert.deepEqual(r.events, []);
+assert.deepEqual(r.consent, [["update", { analytics_storage: "denied", ...ADS_DENIED }]]);
+assert.deepEqual(JSON.parse(JSON.stringify(p.w.clarity.q.slice(1).map((a) => [...a]))), [
+  ["consentv2", { ad_Storage: "denied", analytics_Storage: "denied" }], ["consent", false]]);
+assert.ok(r.writes.some((s) => s.startsWith("_clck=;")));
+assert.deepEqual(events(boot({ stored: r.stored }).win.dataLayer), ["analytics_consent_granted"]);
+
+// full withdrawal: both revoked, nothing granted after the reload
+p = page({ prev: ALL });
+r = p.save(NONE);
+assert.equal(r.reload, true);
+assert.deepEqual(r.events, []);
+assert.deepEqual(events(boot({ stored: r.stored }).win.dataLayer), []);
+
+// grants with nothing withdrawn apply on this page, without a reload, once
+r = page().save(ALL);
+assert.equal(r.reload, false);
+assert.deepEqual(r.events, ["analytics_consent_granted", "clarity_consent_granted"]);
+r = page({ prev: A }).save(ALL);
+assert.equal(r.reload, false);
+assert.deepEqual(r.events, ["clarity_consent_granted"]);
+r = page({ prev: C }).save(C);
+assert.equal(r.reload, false, "re-saving the same choice does not reload");
+assert.deepEqual(r.events, []);
+r = page().save(NONE);
+assert.equal(r.reload, false, "first-visit Reject does not reload");
+assert.deepEqual(r.events, []);
+
+// storage full: the old grant is removed, so the reload falls back to the denied defaults
+p = page({ prev: ALL, storage: "full" });
+r = p.save(C);
+assert.equal(r.reload, true);
+assert.equal(r.stored, null);
+assert.deepEqual(r.events, []);
+assert.deepEqual(events(boot({ stored: r.stored }).win.dataLayer), []);
+// storage fully blocked: still revokes and reloads, never throws
+r = page({ prev: ALL, storage: "blocked" }).save(A);
+assert.equal(r.reload, true);
+assert.deepEqual(r.events, []);
+r = page({ storage: "blocked" }).save(ALL);
+assert.equal(r.reload, false, "grant with blocked storage applies to this page only");
+assert.deepEqual(r.events, ["analytics_consent_granted", "clarity_consent_granted"]);
 
 /* production CSP: Clarity and GA4 allowed, nothing broader */
 const { default: config } = await import("../next.config.mjs");

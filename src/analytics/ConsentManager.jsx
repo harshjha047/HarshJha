@@ -6,7 +6,7 @@
 */
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CONSENT_KEY, parseConsent, serializeConsent, applyConsent, clearCookies } from "./consent.js";
+import { CONSENT_KEY, parseConsent, commitConsent } from "./consent.js";
 
 const NONE = { analytics: false, clarity: false };
 const OPTIONS = [
@@ -52,22 +52,8 @@ export function ConsentManager() {
 
   const save = (next) => {
     const prev = applied.current;
-    try { localStorage.setItem(CONSENT_KEY, serializeConsent(next)); } catch { /* storage unavailable: applies to this page only */ }
     applied.current = next;
-    applyConsent(window, next, prev);
-    const withdrawn = ["analytics", "clarity"].filter((k) => prev?.[k] && !next[k]);
-    if (withdrawn.length) {
-      if (withdrawn.includes("clarity") && typeof window.clarity === "function") {
-        try {
-          window.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "denied" });
-          window.clarity("consent", false); // erases Clarity's cookies and stops tracking
-        } catch { /* Clarity blocked or not loaded */ }
-      }
-      clearCookies(document, window.location.hostname, withdrawn);
-      // a denied signal does not unload tags already running on this page (they could go on cookieless)
-      window.location.reload();
-      return;
-    }
+    if (commitConsent(window, next, prev)) { window.location.reload(); return; }
     setView(null);
     opener.current?.focus?.();
     opener.current = null;

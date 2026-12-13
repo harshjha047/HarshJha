@@ -40,6 +40,31 @@ export function applyConsent(w, c, prev) {
   if (c.clarity && !(prev && prev.clarity)) dl.push({ event: "clarity_consent_granted" });
 }
 
+/*
+  Saves a choice made on this page (prev: the choice already applied here, or null) and applies it.
+  Returns true when the page must reload: a denied signal does not unload tags already running, so any
+  withdrawal reloads. Before a reload nothing new is granted here (the next page's <head> script grants
+  it from storage); otherwise a tag could fire now and again after the reload.
+*/
+export function commitConsent(w, next, prev) {
+  try { w.localStorage.setItem(CONSENT_KEY, serializeConsent(next)); } catch {
+    // storage blocked or full: drop any older saved choice so a reload falls back to the denied defaults
+    try { w.localStorage.removeItem(CONSENT_KEY); } catch { /* storage fully blocked: nothing was saved */ }
+  }
+  const withdrawn = ["analytics", "clarity"].filter((k) => prev && prev[k] && !next[k]);
+  if (!withdrawn.length) { applyConsent(w, next, prev); return false; }
+  // only what stays granted: revokes the withdrawn ones, grants nothing new, sends no events
+  applyConsent(w, { analytics: prev.analytics && next.analytics, clarity: prev.clarity && next.clarity }, prev);
+  if (withdrawn.includes("clarity") && typeof w.clarity === "function") {
+    try {
+      w.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "denied" });
+      w.clarity("consent", false); // erases Clarity's cookies and stops tracking
+    } catch { /* Clarity blocked or not loaded */ }
+  }
+  clearCookies(w.document, w.location.hostname, withdrawn);
+  return true;
+}
+
 /* Path to show instead of href with every query parameter except utm_* removed, or null when nothing changes */
 export function cleanUrl(href) {
   var u = new URL(href), drop = [];
