@@ -2,9 +2,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { WORK, WORK_CATS, JOBS, STACK, CLONES, findProject } from "./data/portfolio.js";
 import { HOME_META, PERSON, RESUME_PATH, projectMeta, projectPath } from "./data/site.js";
-import { initSmoothScroll, scrollToId, stopScroll, startScroll } from "./smooth.js";
+import { initSmoothScroll, scrollToId, scrollToY, stopScroll, startScroll } from "./smooth.js";
 import { initCrew } from "./crew.js";
-import { THEMES, PAD, MUTED, tag, bigBtn, byOrder, withBase, shotSrc } from "./ui.js";
+import { THEMES, PAD, MUTED, tag, bigBtn, withBase, shotSrc } from "./ui.js";
 import { Flow, LogoTile } from "./CaseMedia.jsx";
 import { CaseArticle } from "./CaseArticle.jsx";
 import { trackEvent } from "./analytics/events.js";
@@ -159,46 +159,92 @@ function RotatingWord() {
   return <span key={w} style={{ display: "inline-block", animation: "pf-rise .5s cubic-bezier(.2,.8,.2,1)" }}>{WORDS[w]}</span>;
 }
 
-/* Flagship work: big stacking cards. Each sticks a little lower than the last, so they pile up like a deck. */
-const ACCENTS = { gorevive: "#1f9d55", crm: "#7048e8", webrtc: "#3b6cff", support: "#ff6a2b", invoicepro: "#e8590c", aiv1: "#0c8599", monitor: "#e03131", cyberlens: "#5c940d" };
-function SelectedCase({ p, i, onOpen }) {
-  const steps = p.flow || [];
-  const dur = Math.max(3.2, steps.length * 0.9);
+/* Selected Frames: a pinned split. The list sits on the left; the active project's site fills the right panel.
+   Scrolling through the section steps through the projects, and each new frame wipes up over the last one. */
+const FRAMES = [
+  { id: "crm", title: "Fab5 Connect", tags: "CRM, Platform", url: "fab5connect.com", live: "https://fab5connect.com/", shot: "/assets/frames/fab5.webp", bg: "#ececed" },
+  { id: "sheets", title: "Bahi Khata", tags: "Finance, Web app", url: "bahikhata.fab5connect.com", live: "https://bahikhata.fab5connect.com/", shot: "/assets/frames/bahikhata.webp", bg: "#f4eee6" },
+  { id: "gorevive", title: "GoRevive", tags: "Marketplace, Web, iOS", url: "gorevive.in", live: "https://gorevive.in", shot: "/assets/frames/gorevive.webp", bg: "#f1ece3" },
+  { id: "div", title: "DIV", tags: "Company, Website", url: "thediv.in", live: "https://thediv.in", shot: "/assets/frames/div.webp", bg: "#e4ecef" },
+  { id: "radius", title: "Bharat Radius", tags: "ISP billing, SaaS", url: "bharatradius.com", live: "https://bharatradius.com/", shot: "/assets/frames/bharatradius.webp", bg: "#f6ece2" },
+];
+const NAV_H = 72;
+function SelectedFrames({ all, onOpen }) {
+  const track = useRef(null);
+  const [idx, setIdx] = useState(0);
+  const [hover, setHover] = useState(null);
+  const n = FRAMES.length;
+  useEffect(() => {
+    const el = track.current;
+    if (!el) return;
+    const narrow = window.matchMedia("(max-width: 900px)");
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      if (narrow.matches) return;
+      const r = el.getBoundingClientRect();
+      const span = Math.max(1, r.height - (window.innerHeight - NAV_H));
+      const p = Math.min(0.9999, Math.max(0, (NAV_H - r.top) / span));
+      setIdx(Math.min(n - 1, Math.floor(p * n)));
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onScroll);
+    update();
+    // On phones the section is not pinned, so the frames change on their own
+    const auto = setInterval(() => { if (narrow.matches) setIdx((i) => (i + 1) % n); }, 3800);
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("resize", onScroll); cancelAnimationFrame(raf); clearInterval(auto); };
+  }, [n]);
+  const pick = (i) => {
+    const el = track.current;
+    if (!el) return;
+    if (window.matchMedia("(max-width: 900px)").matches) { setIdx(i); return; }
+    const span = el.offsetHeight - (window.innerHeight - NAV_H);
+    scrollToY(el.getBoundingClientRect().top + window.scrollY - NAV_H + ((i + 0.5) / n) * span);
+  };
+  const shown = hover ?? idx;
+  const cur = FRAMES[shown];
+  const curProject = all.find((p) => p.id === cur.id);
   return (
-    <a href={projectPath(p)} onClick={inPlace(() => onOpen(p.id, "selected_work"))} className="case rv"
-      style={{ position: "sticky", top: 88 + i * 14, "--ac": ACCENTS[p.id] || "#3b6cff", "--dur": dur + "s", color: "inherit", textDecoration: "none", textAlign: "left", cursor: "pointer", width: "100%", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,420px),1fr))", gap: "clamp(28px,4vw,56px)", alignItems: "stretch", padding: "clamp(22px,3.4vw,44px)", background: "var(--bg)", border: "1px solid var(--line)", borderRadius: 28, boxShadow: "0 -24px 60px -30px rgba(0,0,0,.18)" }}>
-      <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-        <span style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 16 }}>
-          <span className="case-num" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
-          <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6, paddingTop: 6 }}>
-            <span className="case-type" style={{ fontSize: 12, fontWeight: 500, color: "#fff", borderRadius: 999, padding: "4px 10px" }}>{p.typeLabel}</span>
-            <span style={{ fontSize: 13, ...MUTED }}>{p.year}</span>
-          </span>
-        </span>
-        <span style={{ display: "block", fontSize: 14, ...MUTED, marginTop: "clamp(20px,3vw,36px)" }}>{p.kind}</span>
-        <span className="clash" style={{ display: "block", fontWeight: 600, fontSize: "clamp(32px,3.4vw,52px)", lineHeight: 1.05, letterSpacing: "-.01em", marginTop: 8 }}>{p.title}</span>
-        <span style={{ display: "block", fontSize: "clamp(16px,1.3vw,19px)", lineHeight: 1.55, marginTop: 18, maxWidth: "44ch" }}>{p.contribution || p.summary}</span>
-        <span style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 20 }}>
-          {p.tags.slice(0, 3).map((tg) => <span key={tg} style={{ fontWeight: 500, fontSize: 13, border: "1px solid var(--line)", borderRadius: 999, padding: "4px 12px" }}>{tg}</span>)}
-        </span>
-        <span style={{ flex: 1, minHeight: 24 }} />
-        <span className="case-cta" style={{ alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 10, fontWeight: 500, fontSize: 15, color: "var(--bg)", background: "var(--fg)", borderRadius: 999, padding: "13px 20px", transition: "gap .3s ease" }}>
-          <span style={{ width: 8, height: 8, borderRadius: "50%", background: "var(--ac)" }} />Read the case study <span aria-hidden="true">→</span>
-        </span>
-      </span>
-      <span className="case-panel" aria-hidden="true" style={{ display: "flex", flexDirection: "column", minHeight: 360, padding: "clamp(20px,2.6vw,32px)" }}>
-        <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, fontFamily: "ui-monospace,Menlo,monospace", fontSize: 11, letterSpacing: ".12em", color: "rgba(255,255,255,.6)" }}>
-          <span>HOW IT WORKS</span>
-          <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 7, height: 7, borderRadius: "50%", background: "var(--ac)", boxShadow: "0 0 10px var(--ac)" }} />{p.live ? "LIVE" : "BUILT"}</span>
-        </span>
-        <span style={{ flex: 1, display: "flex", alignItems: "center", padding: "24px 0 8px" }}>
-          <span className="pipe" style={{ width: "100%" }}>
-            {steps.map((st, k) => <span key={st} className="pipe-step" style={{ animationDelay: (k * dur / Math.max(1, steps.length)).toFixed(2) + "s" }}>{st}</span>)}
-          </span>
-        </span>
-        <span style={{ fontFamily: "ui-monospace,Menlo,monospace", fontSize: 11, color: "rgba(255,255,255,.55)", letterSpacing: ".06em" }}>{(p.stack || "").split(" · ").slice(0, 5).join(" · ")}</span>
-      </span>
-    </a>
+    <section id="work" aria-labelledby="work-h" className="sx">
+      <div ref={track} className="sx-track">
+        <div className="sx-pin">
+          <div className="sx-left">
+            <h2 id="work-h" className="sx-title"><span className="a">Selected</span><span className="b">Frames</span></h2>
+            <ul className="sx-list" onMouseLeave={() => setHover(null)}>
+              {FRAMES.map((f, i) => (
+                <li key={f.id}>
+                  <button type="button" className={"sx-row" + (i === shown ? " on" : "")} aria-current={i === shown || undefined}
+                    onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} onClick={() => { setHover(null); pick(i); }}>
+                    <span className="sx-n">{String(i + 1).padStart(2, "0")}.</span>
+                    <span className="sx-nm">{f.title}</span>
+                    <span className="sx-tg">{f.tags}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="sx-panel">
+            {FRAMES.map((f, i) => {
+              const p = all.find((x) => x.id === f.id);
+              return (
+                <div key={f.id} className={"sx-slide" + (i <= shown ? " in" : "")} style={{ zIndex: i + 1, background: f.bg }} aria-hidden={i !== shown}>
+                  <a className="sx-frame" href={p ? projectPath(p) : f.live} tabIndex={i === shown ? 0 : -1} aria-label={"Open " + f.title}
+                    onClick={p ? inPlace(() => onOpen(p.id, "selected_frames")) : undefined}>
+                    <span className="sx-bar" aria-hidden="true"><i /><i /><i /><span>{f.url}</span></span>
+                    <img src={f.shot} alt={f.title + " website"} width="1280" height="720" decoding="async" loading={i === 0 ? "eager" : "lazy"} />
+                  </a>
+                </div>
+              );
+            })}
+            <div className="sx-acts">
+              <a href={cur.live} target="_blank" rel="noopener">Visit site ↗</a>
+              {curProject && <a className="solid" href={projectPath(curProject)} onClick={inPlace(() => onOpen(curProject.id, "selected_frames"))}>View project →</a>}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -232,6 +278,23 @@ export default function Portfolio() {
 
   useEffect(() => () => clearTimeout(copyT.current), []);
   useEffect(() => initCrew(root.current), []);
+  /* Peekaboo nav: slides away while scrolling down, comes back on any scroll up */
+  const navRef = useRef(null);
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    let lastY = window.scrollY;
+    const onScroll = () => {
+      const y = window.scrollY, dy = y - lastY;
+      if (Math.abs(dy) < 6 && y > 120) return;
+      const hide = dy > 0 && y > 120 && !nav.contains(document.activeElement);
+      nav.classList.toggle("pk-hide", hide);
+      document.documentElement.style.setProperty("--navh", hide ? "0px" : "72px");
+      lastY = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => { window.removeEventListener("scroll", onScroll); document.documentElement.style.removeProperty("--navh"); };
+  }, []);
   useEffect(() => initSmoothScroll(), []);
   useEffect(() => setDark(initialDark()), []);
 
@@ -331,7 +394,6 @@ export default function Portfolio() {
   const opts = (value, setter, values, labels) => values.map((v, i) => ({ v, label: labels ? labels[i] : v, ...tone(value === v), pick: () => setter(value === v && v !== "All" ? "All" : v) }));
   const pillBtn = (c, extra) => <button key={c.v} type="button" onClick={c.pick} aria-pressed={c.on} style={{ ...pill(c), ...extra }}>{c.label}</button>;
 
-  const selected = useMemo(() => all.filter((p) => p.tier === "A").sort(byOrder), [all]);
   const professional = useMemo(() => all.filter((p) => p.tier === "B"), [all]);
   const early = useMemo(() => all.filter((p) => p.tier === "C"), [all]);
 
@@ -404,7 +466,7 @@ export default function Portfolio() {
     <div className="pf" style={t} ref={root}>
       <a href="#top" className="skip">Skip to content</a>
       <div className="grain" aria-hidden="true" />
-      <nav aria-label="Main" inert={bg} style={{ position: "sticky", top: 0, zIndex: 30, background: "var(--bg)" }}>
+      <nav aria-label="Main" inert={bg} ref={navRef} className="pk-nav" style={{ position: "sticky", top: 0, zIndex: 30, background: "var(--bg)" }}>
         <div style={{ maxWidth: 1400, margin: "0 auto", padding: `18px ${PAD}`, display: "flex", alignItems: "center", gap: 18 }}>
           <div className="rv" style={{ display: "flex", gap: 16, flex: 1, flexWrap: "wrap", fontSize: 14, ...MUTED }}>
             <a href="#top" className="navlink" style={{ textDecoration: "none" }}>Home</a>
@@ -468,16 +530,8 @@ export default function Portfolio() {
           </div>
         </section>
 
-        {/* flagship work (tier A) */}
-        <section id="work" aria-labelledby="work-h" style={{ scrollMarginTop: 72, paddingTop: "clamp(40px,6vw,80px)" }}>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", justifyContent: "space-between", gap: "12px 32px", marginBottom: 28 }}>
-            <h2 id="work-h" className="rv" style={H2}>Selected work</h2>
-            <span className="rv" style={{ fontSize: 14, ...MUTED, paddingBottom: 14 }}>{selected.length} case studies · commerce, CRM, billing, real-time, AI, infrastructure and security</span>
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: "clamp(20px,3vw,32px)" }}>
-            {selected.map((p, i) => <SelectedCase key={p.id} p={p} i={i} onOpen={openCase} />)}
-          </div>
-        </section>
+        {/* Selected Frames: full-bleed pinned split */}
+        <SelectedFrames all={all} onOpen={openCase} />
 
         {/* professional projects (tier B) */}
         <section id="projects" aria-labelledby="projects-h" style={{ scrollMarginTop: 72, paddingTop: "clamp(72px,9vw,120px)" }}>
@@ -559,7 +613,7 @@ export default function Portfolio() {
             <button type="button" className="rv" onClick={() => setArchiveOpen(true)} style={{ fontFamily: "inherit", marginTop: 32, fontWeight: 500, fontSize: 16, color: "var(--fg)", background: "transparent", border: "1px solid var(--line)", borderRadius: 999, padding: "14px 24px", cursor: "pointer" }}>Search and filter all {all.length} projects ↓</button>
           ) : (
             <>
-          <div style={{ position: "sticky", top: 72, zIndex: 20, background: "var(--bg)", marginTop: 28, padding: "14px 0", borderBottom: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ position: "sticky", top: "var(--navh,72px)", transition: "top .4s cubic-bezier(.16,1,.3,1)", zIndex: 20, background: "var(--bg)", marginTop: 28, padding: "14px 0", borderBottom: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: "12px 24px" }}>
               <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search projects or tech…" aria-label="Search projects" className="line-input"
                 style={{ ...lineInput, fontSize: 18, flex: "1 1 240px", maxWidth: 380, minWidth: 0, padding: "8px 0" }} />

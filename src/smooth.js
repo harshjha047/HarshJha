@@ -18,5 +18,10 @@ export function scrollToId(id) {
   else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 72 });
 }
 
+export function scrollToY(y) {
+  if (lenis) lenis.scrollTo(y);
+  else window.scrollTo({ top: y, behavior: "smooth" });
+}
+
 export const stopScroll = () => lenis?.stop();
 export const startScroll = () => lenis?.start();
