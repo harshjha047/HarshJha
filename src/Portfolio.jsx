@@ -42,10 +42,10 @@ const BRANDS = [
   { name: "Finvia", src: B + "finvia.webp", tall: true },
   { name: "Academor", src: B + "academor.webp", link: "https://academor.com", tall: true },
   { name: "Playbeat", src: B + "playbeat.webp", link: "https://spontaneous-parfait-fee957.netlify.app/", tall: true },
-  { name: "DAV Networks", link: "https://davnetworks.in/" },
-  { name: "Ulfat", link: "https://ulfat-in.vercel.app" },
-  { name: "Samridhi", link: "https://samridhisi.vercel.app" },
-  { name: "FABTECH", link: "https://fabtech-five.vercel.app" },
+  // { name: "DAV Networks", link: "https://davnetworks.in/" },
+  // { name: "Ulfat", link: "https://ulfat-in.vercel.app" },
+  // { name: "Samridhi", link: "https://samridhisi.vercel.app" },
+  // { name: "FABTECH", link: "https://fabtech-five.vercel.app" },
 ];
 
 const WORDS = ["Software", "Backend", "Full-stack", "Product"];
